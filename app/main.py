@@ -16,7 +16,8 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-
+from fastapi import FastAPI, status
+from fastapi.responses import JSONResponse
 from .auth import usuario_actual
 from .db import conexion, dict_cursor, esperar_bd, init_schema
 
@@ -58,6 +59,23 @@ class ReclamarRequest(BaseModel):
 #   - readiness: ¿está listo para recibir tráfico? Debe verificar la BD.
 # Luego configurar livenessProbe/readinessProbe en el Deployment de EKS.
 
+#AQUI ESTA EL ESTADO%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+@app.get("/livez")
+def liveness():
+    return {"status": "alive"}
+@app.get("/readyz")
+def readiness():
+    try:
+        with conexion() as conn:
+            with dict_cursor(conn) as cur:
+                cur.execute("SELECT 1")
+        return {"status": "ready"}
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "not ready"}
+        )
+#################################################################################################################
 
 @app.get("/api/bonos")
 def listar_bonos():
